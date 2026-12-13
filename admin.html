@@ -8,7 +8,10 @@
   <style>
     [hidden] { display: none !important; }
     body { font-family: Arial, sans-serif; margin: 0; background: #f5f6f8; color: #222; }
-    header { background: #4285F4; color: white; padding: 14px 16px; font-size: 18px; font-weight: bold; }
+    header { background: #4285F4; color: white; padding: 14px 16px; font-size: 18px; font-weight: bold;
+             display: flex; justify-content: space-between; align-items: center; }
+    header a { color: white; font-size: 14px; font-weight: normal; text-decoration: none;
+               border: 1px solid rgba(255,255,255,0.7); border-radius: 14px; padding: 4px 10px; }
     main { padding: 14px; max-width: 640px; margin: 0 auto; }
     .card { background: white; border-radius: 10px; padding: 14px; margin-bottom: 12px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
@@ -39,7 +42,7 @@
   </style>
 </head>
 <body>
-  <header>KuoFi admin</header>
+  <header><span>KuoFi admin</span><a href="./">← Kalenteri</a></header>
   <main>
 
     <!-- Kirjautuminen -->
@@ -85,7 +88,7 @@
 
   <script>
     // Liitä tähän Apps Scriptin verkkosovelluksen osoite (päättyy /exec)
-    const API_URL = 'https://script.google.com/macros/s/AKfycbyzsb7k8pdy53LJk2SDLqn-UaKxsEzbys4-WtyIr6hbFcVwRaSqwniOKYOJeTo58kTm/exec';
+    const API_URL = 'LIITÄ_TÄHÄN_EXEC_OSOITE';
 
     let salasana = '';
     let tilat = [];
