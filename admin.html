@@ -1,106 +1,614 @@
 <!DOCTYPE html>
 <html lang="fi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <title>KuoFi admin</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KuoFi kalenteri</title>
+
+  <meta name="theme-color" content="#4285F4" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="KuoFi" />
+  <link rel="icon" href="logo.jpg" />
+  <link rel="apple-touch-icon" href="logo.jpg" />
+  <link rel="manifest" href="manifest.json" />
+
   <style>
     [hidden] { display: none !important; }
-    body { font-family: Arial, sans-serif; margin: 0; background: #f5f6f8; color: #222; }
-    header { background: #4285F4; color: white; padding: 14px 16px; font-size: 18px; font-weight: bold;
-             display: flex; justify-content: space-between; align-items: center; }
-    header a { color: white; font-size: 14px; font-weight: normal; text-decoration: none;
-               border: 1px solid rgba(255,255,255,0.7); border-radius: 14px; padding: 4px 10px; }
-    main { padding: 14px; max-width: 640px; margin: 0 auto; }
-    .card { background: white; border-radius: 10px; padding: 14px; margin-bottom: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
-    label { display: block; font-size: 14px; color: #555; margin: 12px 0 4px; }
-    input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px;
-            border: 1px solid #ccc; border-radius: 6px; font-family: inherit; }
-    textarea { min-height: 90px; }
-    .row { display: flex; gap: 10px; }
-    .row > div { flex: 1; }
-    button { padding: 11px 18px; font-size: 16px; border: none; border-radius: 6px; cursor: pointer;
-             color: white; background: #4285F4; margin: 12px 8px 0 0; }
-    button.green { background: #34A853; }
-    button.red { background: #d93025; }
-    button.grey { background: #5f6368; }
-    button:disabled { opacity: 0.5; }
-    .day { font-size: 13px; font-weight: bold; color: #4285F4; text-transform: uppercase;
-           margin: 18px 0 6px; }
-    .event { background: white; border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer;
-             box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
-    .event .time { color: #555; font-size: 14px; }
-    .event .name { font-weight: bold; margin: 2px 0; }
-    .event .place { color: #777; font-size: 14px; }
-    .event.locked { opacity: 0.6; cursor: default; }
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .logo { display: block; height: 70px; width: auto; }
+    .admin-link { font-size: 13px; color: #5f6368; text-decoration: none; border: 1px solid #dadce0;
+                  border-radius: 14px; padding: 4px 10px; }
+    .admin-link:hover { background: #f1f3f4; }
+
+    /* Lomake-ikkuna */
+    .form-overlay { position: fixed; inset: 0; z-index: 1500; background: #fff; display: flex; flex-direction: column; }
+    .form-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                padding: 10px 12px; background: #4285F4; color: #fff;
+                padding-top: max(10px, env(safe-area-inset-top)); }
+    .form-bar .ttl { font-weight: bold; font-size: 17px; }
+    .form-bar button { background: #fff; color: #1a56c4; border: none; border-radius: 6px;
+                       padding: 8px 14px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    .form-bar a { color: #fff; font-size: 13px; }
+    .ed-body { flex: 1; overflow-y: auto; padding: 14px 16px 40px; -webkit-overflow-scrolling: touch; }
+    .ed-body .wrap { max-width: 560px; margin: 0 auto; }
+    .ed-body label { display: block; font-size: 14px; color: #555; margin: 12px 0 4px; }
+    .ed-body input, .ed-body select, .ed-body textarea { width: 100%; box-sizing: border-box; padding: 10px;
+        font-size: 16px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; background: #fff; }
+    .ed-body textarea { min-height: 90px; }
+    .ed-body .row { display: flex; gap: 10px; }
+    .ed-body .row > div { flex: 1; }
+    .ed-body .req { color: #d93025; }
+    .ed-btn { padding: 11px 18px; font-size: 16px; border: none; border-radius: 6px; cursor: pointer;
+              color: #fff; background: #34A853; margin: 14px 8px 0 0; font-family: inherit; }
+    .ed-btn.red { background: #d93025; }
+    .ed-btn.grey { background: #5f6368; }
+    .ed-btn:disabled { opacity: 0.5; }
     .msg { padding: 10px 12px; border-radius: 6px; margin-top: 12px; white-space: pre-line; }
     .msg.err { background: #fce8e6; color: #a50e0e; }
     .msg.ok { background: #e6f4ea; color: #137333; }
     .msg.warn { background: #fff3cd; color: #664d03; }
+    .code { font-size: 32px; font-weight: bold; letter-spacing: 6px; text-align: center; background: #f1f3f4;
+            border-radius: 8px; padding: 14px; margin: 14px 0; font-family: monospace; }
+    .edit-link { display: inline-block; margin-top: 10px; font-size: 14px; color: #1a73e8; background: none;
+                 border: 1px solid #c6dafc; border-radius: 14px; padding: 4px 12px; cursor: pointer; font-family: inherit; }
+    @media (max-width: 600px) {
+      body { margin: 10px; }
+    }
+
+    /* Tapahtumalista */
+    #tapahtumat { max-width: 700px; }
+    .day { font-size: 13px; font-weight: bold; color: #4285F4; text-transform: uppercase;
+           margin: 20px 0 6px; letter-spacing: 0.03em; }
+    .day.today { color: #d93025; }
+    .event { background: #fff; border: 1px solid #e3e5e8; border-radius: 8px;
+             padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+    .event .top { display: flex; gap: 12px; align-items: baseline; }
+    .event .time { color: #555; font-size: 14px; min-width: 92px; white-space: nowrap; }
+    .event .name { font-weight: bold; }
+    .event .place { color: #777; font-size: 14px; margin-top: 2px; }
+    .event .details { display: none; margin-top: 10px; padding-top: 10px;
+                      border-top: 1px solid #eee; line-height: 1.5; word-break: break-word; }
+    .event.open .details { display: block; }
+    .event .details a { color: #1a73e8; }
+    .state { color: #666; padding: 20px 0; }
+
+    /* Näkymän valinta */
+    .tabs { display: inline-flex; border: 1px solid #4285F4; border-radius: 8px; overflow: hidden; margin-bottom: 6px; }
+    .tabs button { border: none; background: #fff; color: #4285F4; padding: 9px 18px; font-size: 15px;
+                   font-family: inherit; cursor: pointer; }
+    .tabs button.active { background: #4285F4; color: #fff; }
+
+    /* Kuukausinäkymä */
+    .cal-nav { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; max-width: 700px; }
+    .cal-nav .title { font-size: 18px; font-weight: bold; text-transform: capitalize; }
+    .cal-nav button { border: 1px solid #ccc; background: #fff; border-radius: 6px; width: 40px; height: 36px;
+                      font-size: 18px; cursor: pointer; }
+    .months { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; max-width: 700px;
+              -webkit-overflow-scrolling: touch; }
+    .months button { flex: 0 0 auto; border: 1px solid #dadce0; background: #fff; border-radius: 16px;
+                     padding: 5px 12px; font-size: 13px; cursor: pointer; font-family: inherit; text-transform: capitalize; }
+    .months button.has { border-color: #4285F4; color: #1a56c4; font-weight: bold; }
+    .months button.active { background: #4285F4; color: #fff; border-color: #4285F4; }
+    .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-width: 700px; }
+    .grid .wd { text-align: center; font-size: 12px; color: #777; padding: 4px 0; }
+    .cell { min-height: 64px; background: #fff; border: 1px solid #eceef1; border-radius: 6px; padding: 3px;
+            cursor: pointer; overflow: hidden; }
+    .cell.other { background: #f7f7f8; color: #bbb; }
+    .cell.today .num { background: #d93025; color: #fff; border-radius: 50%; }
+    .cell.selected { border: 2px solid #4285F4; padding: 2px; }
+    .cell .num { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 13px; }
+    .chip { display: block; font-size: 11px; line-height: 1.3; background: #e8f0fe; color: #1a56c4; border-radius: 3px;
+            padding: 1px 3px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .more { font-size: 11px; color: #777; margin-top: 1px; }
+    .day-events { max-width: 700px; margin-top: 10px; }
+    @media (max-width: 600px) {
+      .cell { min-height: 54px; }
+      .chip { font-size: 10px; padding: 0 2px; }
+    }
+    .banner {
+      background: #FFF3CD;
+      border: 1px solid #FFE08A;
+      color: #664d03;
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .banner button {
+      margin-top: 8px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 5px;
+      background: #4285F4;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .button {
+      display: inline-block;
+      padding: 10px 20px;
+      margin: 0 6px 20px 0;
+      background-color: #4285F4;
+      color: white;
+      text-decoration: none;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .button:hover { background-color: #3367D6; }
+    .button.install { background-color: #34A853; }
+    .button.install:hover { background-color: #2c8c46; }
+
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0; top: 0;
+      width: 100%; height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.5);
+    }
+    .modal-content {
+      background-color: #fefefe;
+      margin: 15% auto;
+      padding: 20px;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+    }
+    .modal-content ol { text-align: left; padding-left: 22px; line-height: 1.6; }
+    .modal-button {
+      padding: 10px 20px;
+      margin: 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      color: white;
+    }
+    .btn-join { background-color: #34A853; }
+    .btn-later { background-color: #FBBC05; }
+    .btn-join:hover { background-color: #2c8c46; }
+    .btn-later:hover { background-color: #e6a800; }
+
+    /* iOS-nuoli Jaa-kuvakkeeseen */
+    .ios-overlay {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(0,0,0,0.6);
+      color: white; font-size: 18px; line-height: 1.5;
+    }
+    .ios-bubble {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      width: 85%; max-width: 360px;
+      background: #ffffff; color: #222;
+      border-radius: 12px; padding: 16px 18px; text-align: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .ios-bubble .share-icon { font-size: 22px; vertical-align: -2px; }
+    .ios-bubble small { display: block; margin-top: 8px; color: #666; font-size: 14px; }
+    .ios-overlay.bottom .ios-bubble { bottom: 120px; }
+    .ios-overlay.top .ios-bubble { top: 110px; }
+    .ios-arrow {
+      position: absolute; font-size: 56px; line-height: 1;
+      animation: ios-bounce 1s ease-in-out infinite;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .ios-overlay.bottom .ios-arrow { bottom: 30px; left: 50%; margin-left: -20px; }
+    .ios-overlay.top .ios-arrow { top: 20px; right: 24px; }
+    @keyframes ios-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(14px); }
+    }
+    .ios-overlay.top .ios-arrow { animation-name: ios-bounce-up; }
+    @keyframes ios-bounce-up {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-14px); }
+    }
   </style>
 </head>
 <body>
-  <header><span>KuoFi admin</span><a href="./">← Kalenteri</a></header>
-  <main>
 
-    <!-- Kirjautuminen -->
-    <div id="loginView" class="card">
-      <label for="pw">Admin-salasana</label>
-      <input id="pw" type="password" autocomplete="current-password">
-      <button id="loginBtn">Kirjaudu</button>
-      <div id="loginMsg"></div>
+  <div class="topbar">
+    <img class="logo" src="logo.jpg" alt="KuoFi" />
+    <a class="admin-link" href="admin.html">⚙ Admin</a>
+  </div>
+
+  <!-- Varoitus, jos sivu on avattu sovelluksen sisäisessä selaimessa -->
+  <div id="inapp-banner" class="banner" hidden>
+    <b>Avaa sivu selaimessa.</b><br />
+    Sivu avautui sovelluksen (esim. WhatsApp, Discord tai Instagram) sisäisessä selaimessa,
+    eikä sovellusta voi asentaa täällä. Paina oikean ylä- tai alakulman valikkoa
+    (⋯ tai Jaa-kuvake) ja valitse <b>Avaa selaimessa</b>.
+    <br />
+    <button type="button" id="copyLinkBtn">Kopioi sivun osoite</button>
+  </div>
+
+  <a class="button" href="#" id="add-event-btn">
+    Lisää tapahtuma
+  </a>
+
+  <button class="button install" id="install-btn" type="button">
+    Lisää sovellus puhelimeen
+  </button>
+
+  <div class="tabs">
+    <button type="button" id="tabLista" class="active">Lista</button>
+    <button type="button" id="tabKk">Kalenteri</button>
+  </div>
+
+  <div id="tapahtumat"><div class="state">Ladataan tapahtumia…</div></div>
+
+  <div id="kkNakyma" hidden>
+    <div class="cal-nav">
+      <button type="button" id="kkEdellinen" aria-label="Edellinen kuukausi">‹</button>
+      <div class="title" id="kkOtsikko"></div>
+      <button type="button" id="kkSeuraava" aria-label="Seuraava kuukausi">›</button>
     </div>
+    <div class="months" id="kkPikavalinta"></div>
+    <div class="grid" id="kkRuudukko"></div>
+    <div class="day-events" id="kkPaiva"></div>
+  </div>
 
-    <!-- Lista -->
-    <div id="listView" hidden>
-      <button id="newBtn" class="green">+ Uusi tapahtuma</button>
-      <button id="refreshBtn" class="grey">Päivitä</button>
-      <div id="listMsg"></div>
-      <div id="list"></div>
+  <!-- Ikkuna: Asennusohjeet -->
+  <div id="installModal" class="modal">
+    <div class="modal-content">
+      <h3>Lisää sovellus puhelimeen</h3>
+      <div id="installSteps"></div>
+      <button class="modal-button btn-later" id="installCloseBtn">Sulje</button>
     </div>
+  </div>
 
-    <!-- Muokkaus -->
-    <div id="editView" class="card" hidden>
-      <label for="fNimi">Tapahtuman nimi</label>
-      <input id="fNimi">
-      <label for="fPvm">Päivä</label>
-      <input id="fPvm" type="date">
-      <div class="row">
-        <div><label for="fAlkaa">Alkaa</label><input id="fAlkaa" type="time"></div>
-        <div><label for="fPaattyy">Päättyy</label><input id="fPaattyy" type="time"></div>
+  <!-- Tapahtuman lisäys ja muokkaus (avautuu sivun päälle) -->
+  <div id="ed" class="form-overlay" hidden>
+    <div class="form-bar">
+      <span class="ttl" id="edOtsikko">Lisää tapahtuma</span>
+      <button type="button" id="edSulje">✕ Sulje</button>
+    </div>
+    <div class="ed-body"><div class="wrap">
+
+      <!-- Muokkauskoodin kysyminen -->
+      <div id="edKoodiNakyma" hidden>
+        <p>Anna tapahtuman muokkauskoodi. Sait sen, kun lisäsit tapahtuman. Admin voi käyttää admin-salasanaa.</p>
+        <label for="edKoodi">Muokkauskoodi</label>
+        <input id="edKoodi" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <div id="edKoodiMsg"></div>
+        <button type="button" class="ed-btn" id="edKoodiOk" style="background:#4285F4">Jatka</button>
       </div>
-      <label for="fPaikka">Paikka</label>
-      <select id="fPaikka"></select>
-      <input id="fMuu" placeholder="Kirjoita paikka" hidden style="margin-top:8px">
-      <label for="fKuvaus">Kuvaus</label>
-      <textarea id="fKuvaus"></textarea>
 
-      <div id="editMsg"></div>
-      <button id="saveBtn" class="green">Tallenna</button>
-      <button id="forceBtn" class="green" hidden>Tallenna silti</button>
-      <button id="deleteBtn" class="red">Poista</button>
-      <button id="backBtn" class="grey">Takaisin</button>
+      <!-- Lomake -->
+      <div id="edLomake" hidden>
+        <label for="fNimi">Tapahtuman nimi <span class="req">*</span></label>
+        <input id="fNimi" maxlength="100">
+        <label for="fPvm">Päivä <span class="req">*</span></label>
+        <input id="fPvm" type="date">
+        <div class="row">
+          <div><label for="fAlkaa">Alkaa <span class="req">*</span></label><input id="fAlkaa" type="time"></div>
+          <div><label for="fPaattyy">Päättyy <span class="req">*</span></label><input id="fPaattyy" type="time"></div>
+        </div>
+        <label for="fPaikka">Paikka</label>
+        <select id="fPaikka"></select>
+        <input id="fMuu" placeholder="Kirjoita paikka" hidden style="margin-top:8px" maxlength="100">
+        <label for="fKuvaus">Kuvaus</label>
+        <textarea id="fKuvaus" maxlength="2000"></textarea>
+        <label for="fLinkki">Linkki (esim. tapahtumasivu tai Discord)</label>
+        <input id="fLinkki" type="url" placeholder="https://" maxlength="500">
+        <label for="fJarjestaja">Järjestäjän nimi <span class="req">*</span></label>
+        <input id="fJarjestaja" maxlength="100">
+
+        <div id="edMsg"></div>
+        <button type="button" class="ed-btn" id="edTallenna">Tallenna</button>
+        <button type="button" class="ed-btn" id="edSilti" hidden>Tallenna silti</button>
+        <button type="button" class="ed-btn red" id="edPoista" hidden>Poista tapahtuma</button>
+      </div>
+
+      <!-- Valmis + muokkauskoodi -->
+      <div id="edValmis" hidden>
+        <div class="msg ok">Tapahtuma on lisätty kalenteriin!</div>
+        <p>Tapahtuman <b>muokkauskoodi</b>:</p>
+        <div class="code" id="edUusiKoodi"></div>
+        <p>Tämä laite muistaa koodin, joten voit muokata tapahtumaa suoraan kalenterista (avaa tapahtuma → <b>✎ Muokkaa</b>).
+           Ota koodi talteen, jos haluat muokata toiselta laitteelta.</p>
+        <button type="button" class="ed-btn" id="edValmisOk" style="background:#4285F4">Valmis</button>
+      </div>
+
+    </div></div>
+  </div>
+
+  <!-- iPhone/iPad: nuoli Jaa-kuvakkeeseen -->
+  <div id="iosOverlay" class="ios-overlay bottom" hidden>
+    <div class="ios-bubble">
+      Paina <b>Jaa</b>-kuvaketta <span class="share-icon">⬆︎</span><br />
+      ja valitse <b>Lisää kotivalikkoon</b>.
+      <small>Jos Jaa-kuvaketta ei näy, paina ensin ⋯ -painiketta.<br />Napauta mihin tahansa sulkeaksesi.</small>
     </div>
-
-  </main>
+    <div class="ios-arrow" id="iosArrow">⬇︎</div>
+  </div>
 
   <script>
-    // Liitä tähän Apps Scriptin verkkosovelluksen osoite (päättyy /exec)
+    // ---- ASETUKSET ----
+    // Apps Scriptin verkkosovelluksen osoite (päättyy /exec), sama kuin admin.html:ssä
     const API_URL = 'https://script.google.com/macros/s/AKfycbyzsb7k8pdy53LJk2SDLqn-UaKxsEzbys4-WtyIr6hbFcVwRaSqwniOKYOJeTo58kTm/exec';
+    const KALENTERI = 'kuofikalenteri@gmail.com';
 
-    let salasana = '';
-    let tilat = [];
-    let tapahtumat = [];
-    let muokattava = null;
-    const MUU = 'Muu paikka';
-
+    // ---- Tapahtumalista ----
     const $ = (id) => document.getElementById(id);
 
-    function nayta(nakyma) {
-      ['loginView', 'listView', 'editView'].forEach(v => $(v).hidden = (v !== nakyma));
-      window.scrollTo(0, 0);
+    async function api(toiminto, args) {
+      if (API_URL.indexOf('/exec') === -1) {
+        throw new Error('API_URL puuttuu: liitä index.html-tiedostoon Apps Scriptin /exec-osoite.');
+      }
+      let r;
+      try {
+        r = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ toiminto: toiminto, args: args || [] })
+        });
+      } catch (e) {
+        throw new Error('Yhteys palvelimeen epäonnistui. Tarkista nettiyhteys.');
+      }
+      let data;
+      try {
+        data = await r.json();
+      } catch (e) {
+        throw new Error('Palvelin ei vastannut oikein (HTTP ' + r.status + '). Tarkista, että API_URL päättyy /exec ' +
+                        'ja että käyttöönoton käyttöoikeus on "Kaikilla".');
+      }
+      if (data.virhe) throw new Error(data.virhe);
+      return data.tulos;
+    }
+    const lista = document.getElementById('tapahtumat');
+
+    function paivaOtsikko(pvm) {
+      const d = new Date(pvm + 'T12:00:00');
+      const tanaan = new Date(); tanaan.setHours(12, 0, 0, 0);
+      const ero = Math.round((d - tanaan) / 86400000);
+      const teksti = d.toLocaleDateString('fi-FI', { weekday: 'long', day: 'numeric', month: 'numeric' });
+      if (ero === 0) return 'Tänään – ' + teksti;
+      if (ero === 1) return 'Huomenna – ' + teksti;
+      return teksti;
+    }
+
+    function lyhytPvm(pvm) {
+      const p = pvm.split('-');
+      return Number(p[2]) + '.' + Number(p[1]) + '.';
+    }
+
+    function aikaTeksti(t) {
+      if (t.kokoPaiva) {
+        return t.loppuPvm !== t.pvm ? 'Koko päivän – ' + lyhytPvm(t.loppuPvm) : 'Koko päivän';
+      }
+      return t.alkaa + '–' + t.paattyy;
+    }
+
+    // Yksi tapahtumakortti (käytetään listassa ja kalenterissa)
+    function kortti(t) {
+      const el = document.createElement('div');
+      el.className = 'event';
+      const top = document.createElement('div');
+      top.className = 'top';
+      const time = document.createElement('div');
+      time.className = 'time';
+      time.textContent = aikaTeksti(t);
+      const info = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = t.nimi;
+      info.appendChild(name);
+      if (t.paikka) {
+        const place = document.createElement('div');
+        place.className = 'place';
+        place.textContent = t.paikka;
+        info.appendChild(place);
+      }
+      top.append(time, info);
+      el.appendChild(top);
+      if (t.kuvaus || t.muokattava) {
+        const det = document.createElement('div');
+        det.className = 'details';
+        if (t.kuvaus) {
+          const k = document.createElement('div');
+          k.innerHTML = t.kuvaus; // palvelin sallii vain linkit ja rivinvaihdot
+          k.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+          det.appendChild(k);
+        }
+        if (t.muokattava) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'edit-link';
+          b.textContent = '✎ Muokkaa';
+          b.onclick = (e) => { e.stopPropagation(); avaaMuokkaus(t); };
+          det.appendChild(b);
+        }
+        el.appendChild(det);
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('a, button')) return;
+          el.classList.toggle('open');
+        });
+      } else {
+        el.style.cursor = 'default';
+      }
+      return el;
+    }
+
+    let kaikki = [];
+    const tanaanPvm = () => new Date().toLocaleDateString('sv-SE'); // yyyy-mm-dd
+
+    // ---- Listanäkymä ----
+    function piirraLista() {
+      lista.innerHTML = '';
+      if (!kaikki.length) {
+        lista.innerHTML = '<div class="state">Ei tulevia tapahtumia.</div>';
+        return;
+      }
+      let edellinen = '';
+      kaikki.forEach(t => {
+        if (t.pvm !== edellinen) {
+          const h = document.createElement('div');
+          h.className = 'day' + (t.pvm === tanaanPvm() ? ' today' : '');
+          h.textContent = paivaOtsikko(t.pvm);
+          lista.appendChild(h);
+          edellinen = t.pvm;
+        }
+        lista.appendChild(kortti(t));
+      });
+    }
+
+    // ---- Kalenterinäkymä ----
+    let kk = new Date(); kk.setDate(1); kk.setHours(12, 0, 0, 0);
+    let valittu = tanaanPvm();
+
+    function iso(d) { return d.toLocaleDateString('sv-SE'); }
+
+    // Tapahtumat päivälle (myös useamman päivän tapahtumat)
+    function paivanTapahtumat(pvm) {
+      return kaikki.filter(t => t.pvm <= pvm && pvm <= (t.loppuPvm || t.pvm));
+    }
+
+    function kkNimi(d, vuosi) {
+      return d.toLocaleDateString('fi-FI', vuosi ? { month: 'long', year: 'numeric' } : { month: 'short' });
+    }
+
+    function piirraKk() {
+      $('kkOtsikko').textContent = kkNimi(kk, true);
+
+      // Pikavalinta: 12 kuukautta eteenpäin, tapahtumalliset korostettuna
+      const pv = $('kkPikavalinta');
+      pv.innerHTML = '';
+      const nyt = new Date(); nyt.setDate(1); nyt.setHours(12, 0, 0, 0);
+      for (let i = 0; i < 12; i++) {
+        const m = new Date(nyt.getFullYear(), nyt.getMonth() + i, 1, 12);
+        const avain = iso(m).slice(0, 7);
+        const maara = kaikki.filter(t => t.pvm.slice(0, 7) === avain).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = kkNimi(m, false).replace('.', '') + (m.getFullYear() !== nyt.getFullYear() ? ' ' + String(m.getFullYear()).slice(2) : '') + (maara ? ' (' + maara + ')' : '');
+        if (maara) b.classList.add('has');
+        if (m.getFullYear() === kk.getFullYear() && m.getMonth() === kk.getMonth()) b.classList.add('active');
+        b.onclick = () => { kk = m; valitseKuukaudesta(); piirraKk(); };
+        pv.appendChild(b);
+        if (b.classList.contains('active')) setTimeout(() => b.scrollIntoView({ inline: 'center', block: 'nearest' }), 0);
+      }
+
+      // Ruudukko (maanantai ensin)
+      const g = $('kkRuudukko');
+      g.innerHTML = '';
+      ['ma', 'ti', 'ke', 'to', 'pe', 'la', 'su'].forEach(w => {
+        const d = document.createElement('div'); d.className = 'wd'; d.textContent = w; g.appendChild(d);
+      });
+      const eka = new Date(kk.getFullYear(), kk.getMonth(), 1, 12);
+      const alku = new Date(eka); alku.setDate(1 - ((eka.getDay() + 6) % 7));
+      const tanaan = tanaanPvm();
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(alku); d.setDate(alku.getDate() + i);
+        if (i >= 35 && d.getMonth() !== kk.getMonth()) break; // ei turhaa 6. riviä
+        const pvm = iso(d);
+        const c = document.createElement('div');
+        c.className = 'cell' + (d.getMonth() !== kk.getMonth() ? ' other' : '') +
+                      (pvm === tanaan ? ' today' : '') + (pvm === valittu ? ' selected' : '');
+        const n = document.createElement('span'); n.className = 'num'; n.textContent = d.getDate();
+        c.appendChild(n);
+        const tt = paivanTapahtumat(pvm);
+        tt.slice(0, 2).forEach(t => {
+          const ch = document.createElement('span'); ch.className = 'chip'; ch.textContent = t.nimi; c.appendChild(ch);
+        });
+        if (tt.length > 2) {
+          const m = document.createElement('div'); m.className = 'more'; m.textContent = '+' + (tt.length - 2); c.appendChild(m);
+        }
+        c.onclick = () => { valittu = pvm; piirraKk(); };
+        g.appendChild(c);
+      }
+
+      // Valitun päivän tapahtumat
+      const p = $('kkPaiva');
+      p.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'day' + (valittu === tanaan ? ' today' : '');
+      h.textContent = paivaOtsikko(valittu);
+      p.appendChild(h);
+      const tt = paivanTapahtumat(valittu);
+      if (!tt.length) {
+        const s = document.createElement('div'); s.className = 'state'; s.textContent = 'Ei tapahtumia tänä päivänä.';
+        p.appendChild(s);
+      } else {
+        tt.forEach(t => p.appendChild(kortti(t)));
+      }
+    }
+
+    // Kuukautta vaihdettaessa valitaan kuukauden ensimmäinen tapahtumapäivä (tai tämä päivä)
+    function valitseKuukaudesta() {
+      const avain = iso(kk).slice(0, 7);
+      if (tanaanPvm().slice(0, 7) === avain) { valittu = tanaanPvm(); return; }
+      const eka = kaikki.find(t => t.pvm.slice(0, 7) === avain);
+      valittu = eka ? eka.pvm : avain + '-01';
+    }
+
+    $('kkEdellinen').onclick = () => { kk = new Date(kk.getFullYear(), kk.getMonth() - 1, 1, 12); valitseKuukaudesta(); piirraKk(); };
+    $('kkSeuraava').onclick = () => { kk = new Date(kk.getFullYear(), kk.getMonth() + 1, 1, 12); valitseKuukaudesta(); piirraKk(); };
+
+    // ---- Näkymän vaihto ----
+    let nakyma = 'lista';
+    try { nakyma = localStorage.getItem('kuofiNakyma') || 'lista'; } catch (e) {}
+
+    function asetaNakyma(n) {
+      nakyma = n;
+      try { localStorage.setItem('kuofiNakyma', n); } catch (e) {}
+      $('tabLista').classList.toggle('active', n === 'lista');
+      $('tabKk').classList.toggle('active', n === 'kk');
+      lista.hidden = n !== 'lista';
+      $('kkNakyma').hidden = n !== 'kk';
+      if (n === 'kk') piirraKk(); else piirraLista();
+    }
+    $('tabLista').onclick = () => asetaNakyma('lista');
+    $('tabKk').onclick = () => asetaNakyma('kk');
+
+    function piirra(tapahtumat) {
+      kaikki = tapahtumat;
+      asetaNakyma(nakyma);
+    }
+
+    async function lataaTapahtumat() {
+      try {
+        const data = await api('julkiset');
+        tilat = data.tilat || [];
+        piirra(data.tapahtumat || []);
+      } catch (e) {
+        lista.hidden = false;
+        lista.innerHTML =
+          '<div class="state">Tapahtumien lataus epäonnistui: <b>' +
+          String(e.message).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</b><br><br>' +
+          '<a href="https://calendar.google.com/calendar/embed?src=' + encodeURIComponent(KALENTERI) +
+          '&ctz=Europe%2FHelsinki&mode=AGENDA" target="_blank" rel="noopener">Avaa kalenteri Googlessa</a></div>';
+      }
+    }
+    lataaTapahtumat();
+
+    // Päivitetään lista, kun sovellukseen palataan
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') lataaTapahtumat();
+    });
+
+    // =================================================================
+    // TAPAHTUMAN LISÄYS JA MUOKKAUS
+    // =================================================================
+    let tilat = [];
+    const MUU = 'Muu paikka';
+    let edId = null;      // muokattavan tapahtuman id (null = uusi)
+    let edKoodi = '';     // muokkauskoodi tai admin-salasana
+    let edRooli = '';
+
+    const koodit = (() => { try { return JSON.parse(localStorage.getItem('kuofiKoodit') || '{}'); } catch (e) { return {}; } })();
+    function muistaKoodi(id, k) {
+      koodit[id] = k;
+      try { localStorage.setItem('kuofiKoodit', JSON.stringify(koodit)); } catch (e) {}
+    }
+    function unohdaKoodi(id) {
+      delete koodit[id];
+      try { localStorage.setItem('kuofiKoodit', JSON.stringify(koodit)); } catch (e) {}
     }
 
     function viesti(el, teksti, tyyppi) {
@@ -112,88 +620,22 @@
       el.appendChild(d);
     }
 
-    // Kutsuu Apps Script -rajapintaa ilman Google-kirjautumista
-    async function api(toiminto, args) {
-      let r;
-      try {
-        r = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ toiminto: toiminto, args: args })
-        });
-      } catch (e) {
-        throw new Error('Yhteys palvelimeen epäonnistui. Tarkista nettiyhteys ja API_URL.');
-      }
-      const data = await r.json();
-      if (data.virhe) throw new Error(data.virhe);
-      return data.tulos;
+    function edNayta(osa, otsikko) {
+      $('edOtsikko').textContent = otsikko;
+      ['edKoodiNakyma', 'edLomake', 'edValmis'].forEach(v => $(v).hidden = (v !== osa));
+      $('ed').hidden = false;
+      document.body.style.overflow = 'hidden';
+      $('ed').querySelector('.ed-body').scrollTop = 0;
     }
 
-    function kutsu(toiminto, args, onnistui, virheEl) {
-      api(toiminto, args)
-        .then(onnistui)
-        .catch(err => viesti(virheEl, err.message || String(err), 'err'));
+    function edSulje() {
+      $('ed').hidden = true;
+      document.body.style.overflow = '';
+      if (location.hash === '#lisaa') history.replaceState(null, '', location.pathname + location.search);
     }
+    $('edSulje').onclick = edSulje;
+    $('edValmisOk').onclick = edSulje;
 
-    // ---- Kirjautuminen ja lista ----
-    function lataa(virheEl) {
-      viesti($('listMsg'), 'Ladataan…', 'warn');
-      kutsu('listaa', [salasana], (data) => {
-        tilat = data.tilat;
-        tapahtumat = data.tapahtumat;
-        piirraLista();
-        viesti($('listMsg'), '');
-        nayta('listView');
-      }, virheEl || $('listMsg'));
-    }
-
-    $('loginBtn').onclick = () => {
-      salasana = $('pw').value;
-      viesti($('loginMsg'), 'Tarkistetaan…', 'warn');
-      lataa($('loginMsg'));
-    };
-    $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
-    $('refreshBtn').onclick = () => lataa();
-
-    function paivaOtsikko(pvm) {
-      const d = new Date(pvm + 'T12:00:00');
-      return d.toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
-    }
-
-    function piirraLista() {
-      const list = $('list');
-      list.innerHTML = '';
-      if (!tapahtumat.length) {
-        viesti(list, 'Ei tulevia tapahtumia.', 'ok');
-        return;
-      }
-      let edellinen = '';
-      tapahtumat.forEach(t => {
-        if (t.pvm !== edellinen) {
-          const h = document.createElement('div');
-          h.className = 'day';
-          h.textContent = paivaOtsikko(t.pvm);
-          list.appendChild(h);
-          edellinen = t.pvm;
-        }
-        const el = document.createElement('div');
-        el.className = 'event' + (t.vainLuku ? ' locked' : '');
-        const time = document.createElement('div');
-        time.className = 'time';
-        time.textContent = t.alkaa + '–' + t.paattyy + (t.vainLuku ? '  (muokkaa Google-kalenterissa)' : '');
-        const name = document.createElement('div');
-        name.className = 'name';
-        name.textContent = t.nimi;
-        const place = document.createElement('div');
-        place.className = 'place';
-        place.textContent = t.paikka;
-        el.append(time, name, place);
-        if (!t.vainLuku) el.onclick = () => avaa(t);
-        list.appendChild(el);
-      });
-    }
-
-    // ---- Muokkaus ----
     function taytaPaikat(arvo) {
       const sel = $('fPaikka');
       sel.innerHTML = '';
@@ -202,89 +644,278 @@
         o.value = p; o.textContent = p;
         sel.appendChild(o);
       });
-      if (tilat.indexOf(arvo) !== -1) {
-        sel.value = arvo;
-        $('fMuu').value = '';
-      } else {
-        sel.value = MUU;
-        $('fMuu').value = arvo || '';
-      }
+      if (tilat.indexOf(arvo) !== -1) { sel.value = arvo; $('fMuu').value = ''; }
+      else if (arvo) { sel.value = MUU; $('fMuu').value = arvo; }
+      else { sel.value = tilat[0] || MUU; $('fMuu').value = ''; }
       $('fMuu').hidden = sel.value !== MUU;
     }
     $('fPaikka').onchange = () => { $('fMuu').hidden = $('fPaikka').value !== MUU; };
 
-    function avaa(t) {
-      muokattava = t;
-      $('fNimi').value = t ? t.nimi : '';
-      $('fPvm').value = t ? t.pvm : '';
-      $('fAlkaa').value = t ? t.alkaa : '';
-      $('fPaattyy').value = t ? t.paattyy : '';
-      $('fKuvaus').value = t ? t.kuvaus : '';
-      taytaPaikat(t ? t.paikka : tilat[0]);
-      $('deleteBtn').hidden = !t;
-      $('forceBtn').hidden = true;
-      viesti($('editMsg'), '');
-      nayta('editView');
+    function taytaLomake(t) {
+      t = t || {};
+      $('fNimi').value = t.nimi || '';
+      $('fPvm').value = t.pvm || '';
+      $('fAlkaa').value = t.alkaa || '';
+      $('fPaattyy').value = t.paattyy || '';
+      $('fKuvaus').value = t.kuvaus || '';
+      $('fLinkki').value = t.linkki || '';
+      $('fJarjestaja').value = t.jarjestaja || '';
+      taytaPaikat(t.paikka || '');
+      $('edSilti').hidden = true;
+      viesti($('edMsg'), '');
     }
 
-    $('newBtn').onclick = () => avaa(null);
-    $('backBtn').onclick = () => nayta('listView');
-
-    function tiedot(ohita) {
+    function lomakkeenTiedot() {
       return {
-        id: muokattava ? muokattava.id : '',
         nimi: $('fNimi').value.trim(),
         pvm: $('fPvm').value,
         alkaa: $('fAlkaa').value,
         paattyy: $('fPaattyy').value,
         paikka: $('fPaikka').value === MUU ? $('fMuu').value.trim() : $('fPaikka').value,
-        kuvaus: $('fKuvaus').value,
-        ohitaTarkistus: !!ohita
+        kuvaus: $('fKuvaus').value.trim(),
+        linkki: $('fLinkki').value.trim(),
+        jarjestaja: $('fJarjestaja').value.trim()
       };
     }
 
-    function tallenna(ohita) {
-      $('saveBtn').disabled = true;
-      viesti($('editMsg'), 'Tallennetaan…', 'warn');
-      api('tallenna', [salasana, tiedot(ohita)])
-        .then(res => {
-          $('saveBtn').disabled = false;
-          if (res.ok) {
-            lataa();
-            viesti($('listMsg'), 'Tallennettu.', 'ok');
-          } else {
-            viesti($('editMsg'), 'Tila on jo varattu tälle ajalle:\n' + res.varattu +
-              '\n\nVaihda aikaa tai paikkaa, tai tallenna silti.', 'warn');
-            $('forceBtn').hidden = false;
-          }
-        })
-        .catch(err => {
-          $('saveBtn').disabled = false;
-          viesti($('editMsg'), err.message || String(err), 'err');
-        });
+    // Uusi tapahtuma
+    function avaaUusi() {
+      edId = null; edKoodi = ''; edRooli = '';
+      taytaLomake(null);
+      $('edPoista').hidden = true;
+      edNayta('edLomake', 'Lisää tapahtuma');
+    }
+    $('add-event-btn').addEventListener('click', (e) => { e.preventDefault(); avaaUusi(); });
+
+    // Muokkaus: käytetään muistettua koodia tai kysytään sitä
+    function avaaMuokkaus(t) {
+      edId = t.id;
+      if (koodit[t.id]) {
+        tarkistaJaAvaa(koodit[t.id], true);
+      } else {
+        $('edKoodi').value = '';
+        viesti($('edKoodiMsg'), '');
+        edNayta('edKoodiNakyma', 'Muokkaa tapahtumaa');
+        setTimeout(() => $('edKoodi').focus(), 50);
+      }
     }
 
-    $('saveBtn').onclick = () => tallenna(false);
-    $('forceBtn').onclick = () => tallenna(true);
+    async function tarkistaJaAvaa(koodi, muistettu) {
+      edNayta(muistettu ? 'edLomake' : 'edKoodiNakyma', 'Muokkaa tapahtumaa');
+      const msgEl = muistettu ? $('edMsg') : $('edKoodiMsg');
+      if (muistettu) { taytaLomake(null); }
+      viesti(msgEl, 'Haetaan…', 'warn');
+      try {
+        const r = await api('hae', [edId, koodi]);
+        edKoodi = koodi; edRooli = r.rooli;
+        if (r.rooli === 'tekija') muistaKoodi(edId, koodi);
+        taytaLomake(r.tiedot);
+        $('edPoista').hidden = false;
+        $('edPoista').textContent = 'Poista tapahtuma';
+        $('edPoista').dataset.varmistus = '';
+        edNayta('edLomake', r.rooli === 'admin' ? 'Muokkaa (admin)' : 'Muokkaa tapahtumaa');
+      } catch (e) {
+        if (muistettu) {
+          unohdaKoodi(edId);
+          $('edKoodi').value = '';
+          edNayta('edKoodiNakyma', 'Muokkaa tapahtumaa');
+          viesti($('edKoodiMsg'), e.message, 'err');
+        } else {
+          viesti($('edKoodiMsg'), e.message, 'err');
+        }
+      }
+    }
+    $('edKoodiOk').onclick = () => tarkistaJaAvaa($('edKoodi').value.trim(), false);
+    $('edKoodi').addEventListener('keydown', e => { if (e.key === 'Enter') $('edKoodiOk').click(); });
 
-    $('deleteBtn').onclick = () => {
-      if (!muokattava) return;
-      if ($('deleteBtn').dataset.varmistus !== '1') {
-        $('deleteBtn').dataset.varmistus = '1';
-        $('deleteBtn').textContent = 'Paina uudelleen: poista lopullisesti';
-        setTimeout(() => {
-          $('deleteBtn').dataset.varmistus = '';
-          $('deleteBtn').textContent = 'Poista';
-        }, 4000);
+    async function tallenna(ohita) {
+      const t = lomakkeenTiedot();
+      $('edTallenna').disabled = true;
+      viesti($('edMsg'), 'Tallennetaan…', 'warn');
+      try {
+        const r = edId
+          ? await api('muokkaa', [edId, edKoodi, t, !!ohita])
+          : await api('luo', [t]);
+        if (!r.ok) {
+          viesti($('edMsg'), 'Tila on jo varattu tälle ajalle:\n' + r.varattu +
+            '\n\nValitse toinen aika tai paikka.', 'warn');
+          $('edSilti').hidden = !r.voiOhittaa;
+          return;
+        }
+        lataaTapahtumat();
+        if (!edId) {
+          muistaKoodi(r.id, r.koodi);
+          $('edUusiKoodi').textContent = r.koodi;
+          edNayta('edValmis', 'Tapahtuma lisätty');
+        } else {
+          edSulje();
+        }
+      } catch (e) {
+        viesti($('edMsg'), e.message, 'err');
+      } finally {
+        $('edTallenna').disabled = false;
+      }
+    }
+    $('edTallenna').onclick = () => tallenna(false);
+    $('edSilti').onclick = () => tallenna(true);
+
+    $('edPoista').onclick = async () => {
+      const b = $('edPoista');
+      if (b.dataset.varmistus !== '1') {
+        b.dataset.varmistus = '1';
+        b.textContent = 'Paina uudelleen: poista lopullisesti';
+        setTimeout(() => { b.dataset.varmistus = ''; b.textContent = 'Poista tapahtuma'; }, 4000);
         return;
       }
-      $('deleteBtn').dataset.varmistus = '';
-      $('deleteBtn').textContent = 'Poista';
-      kutsu('poista', [salasana, muokattava.id], () => {
-        lataa();
-        viesti($('listMsg'), 'Tapahtuma poistettu.', 'ok');
-      }, $('editMsg'));
+      b.dataset.varmistus = '';
+      b.textContent = 'Poista tapahtuma';
+      try {
+        await api('poistaOma', [edId, edKoodi]);
+        unohdaKoodi(edId);
+        lataaTapahtumat();
+        edSulje();
+      } catch (e) {
+        viesti($('edMsg'), e.message, 'err');
+      }
     };
+
+    // Suora linkki lisäykseen: ...github.io/kalenteri/#lisaa (esim. Discordiin)
+    let hashYritykset = 0;
+    function avaaJosHash() {
+      if (location.hash !== '#lisaa') return;
+      if (tilat.length || hashYritykset++ > 15) avaaUusi(); else setTimeout(avaaJosHash, 300);
+    }
+    avaaJosHash();
+    window.addEventListener('hashchange', avaaJosHash);
+
+    // Palvelutyöntekijä (vaaditaan asennukseen osassa selaimia)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    // ---- Selaimen tunnistus ----
+    const ua = navigator.userAgent;
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    const isIOS =
+      /iphone|ipad|ipod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // Sovelluksen sisäinen selain (WhatsApp, Discord, Instagram, Facebook, jne.)
+    const isInApp =
+      /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|TikTok|Discord|Twitter|LinkedInApp|Messenger/i.test(ua) ||
+      /; wv\)/i.test(ua) ||                         // Android WebView
+      (isIOS && !/Safari\//.test(ua));              // iOS WebView (ei Safari-tunnusta)
+
+    const installBtn = document.getElementById('install-btn');
+    const installModal = document.getElementById('installModal');
+    const installSteps = document.getElementById('installSteps');
+    const installCloseBtn = document.getElementById('installCloseBtn');
+    const banner = document.getElementById('inapp-banner');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+    let deferredPrompt = null;
+
+    // Jos sovellus on jo asennettu ja käynnissä, piilotetaan asennusnappi
+    if (isStandalone) {
+      installBtn.hidden = true;
+    }
+
+    // Sisäisessä selaimessa näytetään varoitus
+    if (isInApp && !isStandalone) {
+      banner.hidden = false;
+    }
+
+    copyLinkBtn.addEventListener('click', async () => {
+      const url = location.href.split('#')[0];
+      try {
+        await navigator.clipboard.writeText(url);
+        copyLinkBtn.textContent = 'Osoite kopioitu! Liitä se selaimeen.';
+      } catch (e) {
+        window.prompt('Kopioi osoite ja liitä se selaimeen:', url);
+      }
+    });
+
+    // Android (Chrome, Edge, Samsung Internet): selain tarjoaa asennuksen
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installBtn.hidden = true;
+      deferredPrompt = null;
+    });
+
+    function showInstallHelp() {
+      if (isInApp) {
+        installSteps.innerHTML =
+          '<p>Tämä sivu on avattu sovelluksen sisäisessä selaimessa, eikä asennus onnistu täällä.</p>' +
+          '<ol>' +
+          '<li>Paina valikkoa (⋯) tai Jaa-kuvaketta.</li>' +
+          '<li>Valitse <b>Avaa selaimessa</b> (Safari tai Chrome).</li>' +
+          '<li>Paina siellä uudestaan <b>Lisää sovellus puhelimeen</b>.</li>' +
+          '</ol>';
+      } else if (isIOS) {
+        installSteps.innerHTML =
+          '<ol>' +
+          '<li>Paina alareunan <b>Jaa</b>-kuvaketta (neliö ja nuoli ylös).</li>' +
+          '<li>Valitse <b>Lisää kotivalikkoon</b>.</li>' +
+          '<li>Paina <b>Lisää</b>.</li>' +
+          '</ol>';
+      } else {
+        installSteps.innerHTML =
+          '<ol>' +
+          '<li>Avaa selaimen valikko (kolme pistettä).</li>' +
+          '<li>Valitse <b>Asenna sovellus</b> tai <b>Lisää aloitusnäyttöön</b>.</li>' +
+          '<li>Vahvista painamalla <b>Lisää</b>.</li>' +
+          '</ol>';
+      }
+      installModal.style.display = 'block';
+    }
+
+    // iPhone/iPad: näytetään nuoli, joka osoittaa selaimen Jaa-kuvaketta
+    const iosOverlay = document.getElementById('iosOverlay');
+    const iosArrow = document.getElementById('iosArrow');
+
+    function showIosArrow() {
+      // iPad ja iOS-Chrome: Jaa-kuvake on yläreunassa oikealla.
+      // iPhone Safari: alareunassa.
+      const isIPad = /ipad/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isIOSChrome = /CriOS/i.test(ua);
+      const top = isIPad || isIOSChrome;
+      iosOverlay.className = 'ios-overlay ' + (top ? 'top' : 'bottom');
+      iosArrow.textContent = top ? '⬆︎' : '⬇︎';
+      iosOverlay.hidden = false;
+    }
+
+    iosOverlay.addEventListener('click', () => {
+      iosOverlay.hidden = true;
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else if (isIOS && !isInApp) {
+        showIosArrow();
+      } else {
+        showInstallHelp();
+      }
+    });
+
+    installCloseBtn.addEventListener('click', () => {
+      installModal.style.display = 'none';
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target == installModal) installModal.style.display = 'none';
+    });
   </script>
+
 </body>
 </html>
