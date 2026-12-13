@@ -367,7 +367,6 @@
       <img class="logo" src="logo.jpg" alt="" />
       <span class="brand-name">KuoFi kalenteri</span>
     </div>
-    <a class="admin-link" href="admin.html" title="Admin" aria-label="Admin">⚙</a>
   </header>
 
   <!-- Varoitus, jos sivu on avattu sovelluksen sisäisessä selaimessa -->
@@ -472,6 +471,10 @@
           <div class="field">
             <label for="fLinkki">Linkki (esim. tapahtumasivu tai Discord)</label>
             <input id="fLinkki" type="url" placeholder="https://" maxlength="500">
+          </div>
+          <div class="field">
+            <label for="fIlmoittautumislinkki">Linkki ilmoittautumiseen (vapaaehtoinen)</label>
+            <input id="fIlmoittautumislinkki" type="url" placeholder="https://" maxlength="500">
           </div>
           <div class="field">
             <label for="fJarjestaja">Järjestäjän nimi <span class="req">*</span></label>
@@ -645,7 +648,7 @@
       }
       el.appendChild(top);
 
-      if (t.kuvaus || t.muokattava || t.kuva) {
+      if (t.kuvaus || t.muokattava || t.kuva || t.ilmoittautumislinkki) {
         const det = document.createElement('div');
         det.className = 'details';
         if (t.kuva) {
@@ -661,6 +664,22 @@
           k.innerHTML = t.kuvaus; // palvelin sallii vain linkit ja rivinvaihdot
           k.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
           det.appendChild(k);
+        }
+        if (t.ilmoittautumislinkki) {
+          try {
+            const url = new URL(t.ilmoittautumislinkki);
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+              const a = document.createElement('a');
+              a.href = url.href;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.textContent = 'Ilmoittaudu';
+              a.className = 'edit-link';
+              det.appendChild(a);
+            }
+          } catch (e) {
+            // Ignore malformed stored URLs.
+          }
         }
         if (t.muokattava) {
           const b = document.createElement('button');
@@ -1028,6 +1047,7 @@
       naytaKuva(t.kuva || '');
       $('fKuvaus').value = t.kuvaus || '';
       $('fLinkki').value = t.linkki || '';
+      $('fIlmoittautumislinkki').value = t.ilmoittautumislinkki || '';
       $('fJarjestaja').value = t.jarjestaja || '';
       taytaPaikat(t.paikka || '');
       $('edSilti').hidden = true;
@@ -1046,6 +1066,7 @@
         paikka: $('fPaikka').value === MUU ? $('fMuu').value.trim() : $('fPaikka').value,
         kuvaus: $('fKuvaus').value.trim(),
         linkki: $('fLinkki').value.trim(),
+        ilmoittautumislinkki: $('fIlmoittautumislinkki').value.trim(),
         jarjestaja: $('fJarjestaja').value.trim()
       };
     }
