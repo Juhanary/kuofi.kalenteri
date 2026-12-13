@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>KuoFi admin</title>
+  <style>
+    [hidden] { display: none !important; }
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f6f8; color: #222; }
+    header { background: #4285F4; color: white; padding: 14px 16px; font-size: 18px; font-weight: bold; }
+    main { padding: 14px; max-width: 640px; margin: 0 auto; }
+    .card { background: white; border-radius: 10px; padding: 14px; margin-bottom: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+    label { display: block; font-size: 14px; color: #555; margin: 12px 0 4px; }
+    input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px;
+            border: 1px solid #ccc; border-radius: 6px; font-family: inherit; }
+    textarea { min-height: 90px; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    button { padding: 11px 18px; font-size: 16px; border: none; border-radius: 6px; cursor: pointer;
+             color: white; background: #4285F4; margin: 12px 8px 0 0; }
+    button.green { background: #34A853; }
+    button.red { background: #d93025; }
+    button.grey { background: #5f6368; }
+    button:disabled { opacity: 0.5; }
+    .day { font-size: 13px; font-weight: bold; color: #4285F4; text-transform: uppercase;
+           margin: 18px 0 6px; }
+    .event { background: white; border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer;
+             box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    .event .time { color: #555; font-size: 14px; }
+    .event .name { font-weight: bold; margin: 2px 0; }
+    .event .place { color: #777; font-size: 14px; }
+    .event.locked { opacity: 0.6; cursor: default; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin-top: 12px; white-space: pre-line; }
+    .msg.err { background: #fce8e6; color: #a50e0e; }
+    .msg.ok { background: #e6f4ea; color: #137333; }
+    .msg.warn { background: #fff3cd; color: #664d03; }
+  </style>
+</head>
+<body>
+  <header>KuoFi admin</header>
+  <main>
+
+    <!-- Kirjautuminen -->
+    <div id="loginView" class="card">
+      <label for="pw">Admin-salasana</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <button id="loginBtn">Kirjaudu</button>
+      <div id="loginMsg"></div>
+    </div>
+
+    <!-- Lista -->
+    <div id="listView" hidden>
+      <button id="newBtn" class="green">+ Uusi tapahtuma</button>
+      <button id="refreshBtn" class="grey">Päivitä</button>
+      <div id="listMsg"></div>
+      <div id="list"></div>
+    </div>
+
+    <!-- Muokkaus -->
+    <div id="editView" class="card" hidden>
+      <label for="fNimi">Tapahtuman nimi</label>
+      <input id="fNimi">
+      <label for="fPvm">Päivä</label>
+      <input id="fPvm" type="date">
+      <div class="row">
+        <div><label for="fAlkaa">Alkaa</label><input id="fAlkaa" type="time"></div>
+        <div><label for="fPaattyy">Päättyy</label><input id="fPaattyy" type="time"></div>
+      </div>
+      <label for="fPaikka">Paikka</label>
+      <select id="fPaikka"></select>
+      <input id="fMuu" placeholder="Kirjoita paikka" hidden style="margin-top:8px">
+      <label for="fKuvaus">Kuvaus</label>
+      <textarea id="fKuvaus"></textarea>
+
+      <div id="editMsg"></div>
+      <button id="saveBtn" class="green">Tallenna</button>
+      <button id="forceBtn" class="green" hidden>Tallenna silti</button>
+      <button id="deleteBtn" class="red">Poista</button>
+      <button id="backBtn" class="grey">Takaisin</button>
+    </div>
+
+  </main>
+
+  <script>
+    // Liitä tähän Apps Scriptin verkkosovelluksen osoite (päättyy /exec)
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyzsb7k8pdy53LJk2SDLqn-UaKxsEzbys4-WtyIr6hbFcVwRaSqwniOKYOJeTo58kTm/exec';
+
+    let salasana = '';
+    let tilat = [];
+    let tapahtumat = [];
+    let muokattava = null;
+    const MUU = 'Muu paikka';
+
+    const $ = (id) => document.getElementById(id);
+
+    function nayta(nakyma) {
+      ['loginView', 'listView', 'editView'].forEach(v => $(v).hidden = (v !== nakyma));
+      window.scrollTo(0, 0);
+    }
+
+    function viesti(el, teksti, tyyppi) {
+      el.innerHTML = '';
+      if (!teksti) return;
+      const d = document.createElement('div');
+      d.className = 'msg ' + (tyyppi || 'err');
+      d.textContent = teksti;
+      el.appendChild(d);
+    }
+
+    // Kutsuu Apps Script -rajapintaa ilman Google-kirjautumista
+    async function api(toiminto, args) {
+      let r;
+      try {
+        r = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ toiminto: toiminto, args: args })
+        });
+      } catch (e) {
+        throw new Error('Yhteys palvelimeen epäonnistui. Tarkista nettiyhteys ja API_URL.');
+      }
+      const data = await r.json();
+      if (data.virhe) throw new Error(data.virhe);
+      return data.tulos;
+    }
+
+    function kutsu(toiminto, args, onnistui, virheEl) {
+      api(toiminto, args)
+        .then(onnistui)
+        .catch(err => viesti(virheEl, err.message || String(err), 'err'));
+    }
+
+    // ---- Kirjautuminen ja lista ----
+    function lataa(virheEl) {
+      viesti($('listMsg'), 'Ladataan…', 'warn');
+      kutsu('listaa', [salasana], (data) => {
+        tilat = data.tilat;
+        tapahtumat = data.tapahtumat;
+        piirraLista();
+        viesti($('listMsg'), '');
+        nayta('listView');
+      }, virheEl || $('listMsg'));
+    }
+
+    $('loginBtn').onclick = () => {
+      salasana = $('pw').value;
+      viesti($('loginMsg'), 'Tarkistetaan…', 'warn');
+      lataa($('loginMsg'));
+    };
+    $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+    $('refreshBtn').onclick = () => lataa();
+
+    function paivaOtsikko(pvm) {
+      const d = new Date(pvm + 'T12:00:00');
+      return d.toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
+    }
+
+    function piirraLista() {
+      const list = $('list');
+      list.innerHTML = '';
+      if (!tapahtumat.length) {
+        viesti(list, 'Ei tulevia tapahtumia.', 'ok');
+        return;
+      }
+      let edellinen = '';
+      tapahtumat.forEach(t => {
+        if (t.pvm !== edellinen) {
+          const h = document.createElement('div');
+          h.className = 'day';
+          h.textContent = paivaOtsikko(t.pvm);
+          list.appendChild(h);
+          edellinen = t.pvm;
+        }
+        const el = document.createElement('div');
+        el.className = 'event' + (t.vainLuku ? ' locked' : '');
+        const time = document.createElement('div');
+        time.className = 'time';
+        time.textContent = t.alkaa + '–' + t.paattyy + (t.vainLuku ? '  (muokkaa Google-kalenterissa)' : '');
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = t.nimi;
+        const place = document.createElement('div');
+        place.className = 'place';
+        place.textContent = t.paikka;
+        el.append(time, name, place);
+        if (!t.vainLuku) el.onclick = () => avaa(t);
+        list.appendChild(el);
+      });
+    }
+
+    // ---- Muokkaus ----
+    function taytaPaikat(arvo) {
+      const sel = $('fPaikka');
+      sel.innerHTML = '';
+      tilat.concat([MUU]).forEach(p => {
+        const o = document.createElement('option');
+        o.value = p; o.textContent = p;
+        sel.appendChild(o);
+      });
+      if (tilat.indexOf(arvo) !== -1) {
+        sel.value = arvo;
+        $('fMuu').value = '';
+      } else {
+        sel.value = MUU;
+        $('fMuu').value = arvo || '';
+      }
+      $('fMuu').hidden = sel.value !== MUU;
+    }
+    $('fPaikka').onchange = () => { $('fMuu').hidden = $('fPaikka').value !== MUU; };
+
+    function avaa(t) {
+      muokattava = t;
+      $('fNimi').value = t ? t.nimi : '';
+      $('fPvm').value = t ? t.pvm : '';
+      $('fAlkaa').value = t ? t.alkaa : '';
+      $('fPaattyy').value = t ? t.paattyy : '';
+      $('fKuvaus').value = t ? t.kuvaus : '';
+      taytaPaikat(t ? t.paikka : tilat[0]);
+      $('deleteBtn').hidden = !t;
+      $('forceBtn').hidden = true;
+      viesti($('editMsg'), '');
+      nayta('editView');
+    }
+
+    $('newBtn').onclick = () => avaa(null);
+    $('backBtn').onclick = () => nayta('listView');
+
+    function tiedot(ohita) {
+      return {
+        id: muokattava ? muokattava.id : '',
+        nimi: $('fNimi').value.trim(),
+        pvm: $('fPvm').value,
+        alkaa: $('fAlkaa').value,
+        paattyy: $('fPaattyy').value,
+        paikka: $('fPaikka').value === MUU ? $('fMuu').value.trim() : $('fPaikka').value,
+        kuvaus: $('fKuvaus').value,
+        ohitaTarkistus: !!ohita
+      };
+    }
+
+    function tallenna(ohita) {
+      $('saveBtn').disabled = true;
+      viesti($('editMsg'), 'Tallennetaan…', 'warn');
+      api('tallenna', [salasana, tiedot(ohita)])
+        .then(res => {
+          $('saveBtn').disabled = false;
+          if (res.ok) {
+            lataa();
+            viesti($('listMsg'), 'Tallennettu.', 'ok');
+          } else {
+            viesti($('editMsg'), 'Tila on jo varattu tälle ajalle:\n' + res.varattu +
+              '\n\nVaihda aikaa tai paikkaa, tai tallenna silti.', 'warn');
+            $('forceBtn').hidden = false;
+          }
+        })
+        .catch(err => {
+          $('saveBtn').disabled = false;
+          viesti($('editMsg'), err.message || String(err), 'err');
+        });
+    }
+
+    $('saveBtn').onclick = () => tallenna(false);
+    $('forceBtn').onclick = () => tallenna(true);
+
+    $('deleteBtn').onclick = () => {
+      if (!muokattava) return;
+      if ($('deleteBtn').dataset.varmistus !== '1') {
+        $('deleteBtn').dataset.varmistus = '1';
+        $('deleteBtn').textContent = 'Paina uudelleen: poista lopullisesti';
+        setTimeout(() => {
+          $('deleteBtn').dataset.varmistus = '';
+          $('deleteBtn').textContent = 'Poista';
+        }, 4000);
+        return;
+      }
+      $('deleteBtn').dataset.varmistus = '';
+      $('deleteBtn').textContent = 'Poista';
+      kutsu('poista', [salasana, muokattava.id], () => {
+        lataa();
+        viesti($('listMsg'), 'Tapahtuma poistettu.', 'ok');
+      }, $('editMsg'));
+    };
+  </script>
+</body>
+</html>
