@@ -297,31 +297,7 @@
       installModal.style.display = 'none';
     });
 
-    // ---- Lisää tapahtuma -ikkuna ----
-    const addEventBtn = document.getElementById('add-event-btn');
-    const groupLink = 'https://groups.google.com/g/kuofikalenteri';
-    const modal = document.getElementById('customModal');
-    const joinBtn = document.getElementById('joinGroupBtn');
-    const laterBtn = document.getElementById('laterBtn');
-
-    addEventBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      modal.style.display = 'block';
-    });
-
-    joinBtn.addEventListener('click', () => {
-      window.open(groupLink, '_blank');
-      window.open(addEventBtn.href, '_blank');
-      modal.style.display = 'none';
-    });
-
-    laterBtn.addEventListener('click', () => {
-      window.open(addEventBtn.href, '_blank');
-      modal.style.display = 'none';
-    });
-
     window.addEventListener('click', (e) => {
-      if (e.target == modal) modal.style.display = 'none';
       if (e.target == installModal) installModal.style.display = 'none';
     });
   </script>
