@@ -123,3 +123,213 @@
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-14px); }
     }
+  </style>
+</head>
+<body>
+
+  <img class="logo" src="logo.jpg" alt="KuoFi" />
+
+  <!-- Varoitus, jos sivu on avattu sovelluksen sisäisessä selaimessa -->
+  <div id="inapp-banner" class="banner" hidden>
+    <b>Avaa sivu selaimessa.</b><br />
+    Sivu avautui sovelluksen (esim. WhatsApp, Discord tai Instagram) sisäisessä selaimessa,
+    eikä sovellusta voi asentaa täällä. Paina oikean ylä- tai alakulman valikkoa
+    (⋯ tai Jaa-kuvake) ja valitse <b>Avaa selaimessa</b>.
+    <br />
+    <button type="button" id="copyLinkBtn">Kopioi sivun osoite</button>
+  </div>
+
+  <a class="button" href="https://calendar.google.com/calendar/u/0/r?cid=kuofikalenteri%40gmail.com" target="_blank" id="add-event-btn">
+    Lisää tapahtuma
+  </a>
+
+  <button class="button install" id="install-btn" type="button">
+    Lisää sovellus puhelimeen
+  </button>
+
+  <iframe id="cal" src="https://calendar.google.com/calendar/embed?src=kuofikalenteri%40gmail.com&amp;ctz=Europe%2FHelsinki&amp;wkst=2&amp;hl=fi&amp;mode=AGENDA" frameborder="0"></iframe>
+
+  <!-- Ikkuna: Lisää tapahtuma -->
+  <div id="customModal" class="modal">
+    <div class="modal-content">
+      <p>Jotta voit lisätä tapahtuma, sinun pitää olla googlen ryhmässä</p>
+      <button class="modal-button btn-join" id="joinGroupBtn">Liity nyt</button>
+      <button class="modal-button btn-later" id="laterBtn">Olen jo jäsen</button>
+    </div>
+  </div>
+
+  <!-- Ikkuna: Asennusohjeet -->
+  <div id="installModal" class="modal">
+    <div class="modal-content">
+      <h3>Lisää sovellus puhelimeen</h3>
+      <div id="installSteps"></div>
+      <button class="modal-button btn-later" id="installCloseBtn">Sulje</button>
+    </div>
+  </div>
+
+  <!-- iPhone/iPad: nuoli Jaa-kuvakkeeseen -->
+  <div id="iosOverlay" class="ios-overlay bottom" hidden>
+    <div class="ios-bubble">
+      Paina <b>Jaa</b>-kuvaketta <span class="share-icon">⬆︎</span><br />
+      ja valitse <b>Lisää kotivalikkoon</b>.
+      <small>Jos Jaa-kuvaketta ei näy, paina ensin ⋯ -painiketta.<br />Napauta mihin tahansa sulkeaksesi.</small>
+    </div>
+    <div class="ios-arrow" id="iosArrow">⬇︎</div>
+  </div>
+
+  <script>
+    // Palvelutyöntekijä (vaaditaan asennukseen osassa selaimia)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    // ---- Selaimen tunnistus ----
+    const ua = navigator.userAgent;
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    const isIOS =
+      /iphone|ipad|ipod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // Sovelluksen sisäinen selain (WhatsApp, Discord, Instagram, Facebook, jne.)
+    const isInApp =
+      /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|TikTok|Discord|Twitter|LinkedInApp|Messenger/i.test(ua) ||
+      /; wv\)/i.test(ua) ||                         // Android WebView
+      (isIOS && !/Safari\//.test(ua));              // iOS WebView (ei Safari-tunnusta)
+
+    const installBtn = document.getElementById('install-btn');
+    const installModal = document.getElementById('installModal');
+    const installSteps = document.getElementById('installSteps');
+    const installCloseBtn = document.getElementById('installCloseBtn');
+    const banner = document.getElementById('inapp-banner');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+    let deferredPrompt = null;
+
+    // Jos sovellus on jo asennettu ja käynnissä, piilotetaan asennusnappi
+    if (isStandalone) {
+      installBtn.hidden = true;
+    }
+
+    // Sisäisessä selaimessa näytetään varoitus
+    if (isInApp && !isStandalone) {
+      banner.hidden = false;
+    }
+
+    copyLinkBtn.addEventListener('click', async () => {
+      const url = location.href.split('#')[0];
+      try {
+        await navigator.clipboard.writeText(url);
+        copyLinkBtn.textContent = 'Osoite kopioitu! Liitä se selaimeen.';
+      } catch (e) {
+        window.prompt('Kopioi osoite ja liitä se selaimeen:', url);
+      }
+    });
+
+    // Android (Chrome, Edge, Samsung Internet): selain tarjoaa asennuksen
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installBtn.hidden = true;
+      deferredPrompt = null;
+    });
+
+    function showInstallHelp() {
+      if (isInApp) {
+        installSteps.innerHTML =
+          '<p>Tämä sivu on avattu sovelluksen sisäisessä selaimessa, eikä asennus onnistu täällä.</p>' +
+          '<ol>' +
+          '<li>Paina valikkoa (⋯) tai Jaa-kuvaketta.</li>' +
+          '<li>Valitse <b>Avaa selaimessa</b> (Safari tai Chrome).</li>' +
+          '<li>Paina siellä uudestaan <b>Lisää sovellus puhelimeen</b>.</li>' +
+          '</ol>';
+      } else if (isIOS) {
+        installSteps.innerHTML =
+          '<ol>' +
+          '<li>Paina alareunan <b>Jaa</b>-kuvaketta (neliö ja nuoli ylös).</li>' +
+          '<li>Valitse <b>Lisää kotivalikkoon</b>.</li>' +
+          '<li>Paina <b>Lisää</b>.</li>' +
+          '</ol>';
+      } else {
+        installSteps.innerHTML =
+          '<ol>' +
+          '<li>Avaa selaimen valikko (kolme pistettä).</li>' +
+          '<li>Valitse <b>Asenna sovellus</b> tai <b>Lisää aloitusnäyttöön</b>.</li>' +
+          '<li>Vahvista painamalla <b>Lisää</b>.</li>' +
+          '</ol>';
+      }
+      installModal.style.display = 'block';
+    }
+
+    // iPhone/iPad: näytetään nuoli, joka osoittaa selaimen Jaa-kuvaketta
+    const iosOverlay = document.getElementById('iosOverlay');
+    const iosArrow = document.getElementById('iosArrow');
+
+    function showIosArrow() {
+      // iPad ja iOS-Chrome: Jaa-kuvake on yläreunassa oikealla.
+      // iPhone Safari: alareunassa.
+      const isIPad = /ipad/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isIOSChrome = /CriOS/i.test(ua);
+      const top = isIPad || isIOSChrome;
+      iosOverlay.className = 'ios-overlay ' + (top ? 'top' : 'bottom');
+      iosArrow.textContent = top ? '⬆︎' : '⬇︎';
+      iosOverlay.hidden = false;
+    }
+
+    iosOverlay.addEventListener('click', () => {
+      iosOverlay.hidden = true;
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else if (isIOS && !isInApp) {
+        showIosArrow();
+      } else {
+        showInstallHelp();
+      }
+    });
+
+    installCloseBtn.addEventListener('click', () => {
+      installModal.style.display = 'none';
+    });
+
+    // ---- Lisää tapahtuma -ikkuna ----
+    const addEventBtn = document.getElementById('add-event-btn');
+    const groupLink = 'https://groups.google.com/g/kuofikalenteri';
+    const modal = document.getElementById('customModal');
+    const joinBtn = document.getElementById('joinGroupBtn');
+    const laterBtn = document.getElementById('laterBtn');
+
+    addEventBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      modal.style.display = 'block';
+    });
+
+    joinBtn.addEventListener('click', () => {
+      window.open(groupLink, '_blank');
+      window.open(addEventBtn.href, '_blank');
+      modal.style.display = 'none';
+    });
+
+    laterBtn.addEventListener('click', () => {
+      window.open(addEventBtn.href, '_blank');
+      modal.style.display = 'none';
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target == modal) modal.style.display = 'none';
+      if (e.target == installModal) installModal.style.display = 'none';
+    });
+  </script>
+
+</body>
+</html>
